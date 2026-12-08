@@ -1,5 +1,5 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:volume_controller/volume_controller.dart';
 import 'http_service.dart';
 
 void main() => runApp(const DispatchApp());
@@ -25,23 +25,56 @@ class DispatchHomePage extends StatefulWidget {
 }
 
 class _DispatchHomePageState extends State<DispatchHomePage> {
+  // Volume buttons are intercepted in MainActivity.kt.
+  static const MethodChannel _volumeChannel = MethodChannel('dispatch/volume');
+  static const double _volumeStep = 2; // PC volume percent per button press.
+
   final HttpService _httpService = HttpService();
   bool _isPlaying = false;
+  double? _volume;
+  bool _isSendingVolume = false;
 
   @override
   void initState() {
     super.initState();
-    // Forward the phone's media volume (not ringtone volume) to the server.
-    VolumeController.instance.addListener((volume) {
-      _httpService.post('Volume', 'Jump',
-          queryParameters: {'volume': (100.0 * volume).toString()});
+    _volumeChannel.setMethodCallHandler((call) async {
+      if (call.method == 'step') _stepVolume(call.arguments as int);
     });
+    _initVolume();
   }
 
   @override
   void dispose() {
-    VolumeController.instance.removeListener();
+    _volumeChannel.setMethodCallHandler(null);
     super.dispose();
+  }
+
+  // Start from the phone's media volume; the buttons then only change the PC's.
+  Future<void> _initVolume() async {
+    _volume = await _volumeChannel.invokeMethod<double>('getVolume');
+    await _sendVolume();
+  }
+
+  void _stepVolume(int direction) {
+    final volume = _volume;
+    if (volume == null) return;
+    _volume = (volume + direction * _volumeStep).clamp(0.0, 100.0);
+    _sendVolume();
+  }
+
+  // One request at a time, so a held button can't deliver levels out of order.
+  Future<void> _sendVolume() async {
+    if (_isSendingVolume) return;
+    _isSendingVolume = true;
+    try {
+      double? sent;
+      while (sent != _volume) {
+        sent = _volume;
+        await _httpService.post('Volume', 'Jump', queryParameters: {'volume': sent.toString()});
+      }
+    } finally {
+      _isSendingVolume = false;
+    }
   }
 
   @override

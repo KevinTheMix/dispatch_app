@@ -36,7 +36,6 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.2.2
   material_ui: ^1.0.0
-  volume_controller: ^3.7.1
 
 dev_dependencies:
   flutter_test:
