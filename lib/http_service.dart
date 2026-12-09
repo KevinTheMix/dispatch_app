@@ -5,13 +5,12 @@ import 'package:http/http.dart' as http;
 ///
 /// Simplified from https://www.digitalocean.com/community/tutorials/flutter-flutter-http
 class HttpService {
-  // @K: see the .NET Core solution for how this connection is set up.
-  static const String _authority = '192.168.1.14:5000';
+  // See the backend solution for how this connection is set up.
+  // Set at build time: --dart-define=BACKEND_AUTHORITY=<ip>:<port> (see README).
+  static const String _authority = String.fromEnvironment('BACKEND_AUTHORITY', defaultValue: '192.168.0.10:5000');
 
-  Future<void> post(String controller, String action,
-      {Map<String, String>? queryParameters}) async {
-    final response =
-        await http.post(_uri(controller, action, queryParameters));
+  Future<void> post(String controller, String action, {Map<String, String>? queryParameters}) async {
+    final response = await http.post(_uri(controller, action, queryParameters));
     if (response.statusCode != 200) {
       throw Exception('Unable to $action');
     }
