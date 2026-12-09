@@ -12,13 +12,16 @@ class HttpService {
   Future<void> post(String controller, String action, {Map<String, String>? queryParameters}) async {
     final response = await http.post(_uri(controller, action, queryParameters));
     if (response.statusCode != 200) {
-      throw Exception('Unable to $action');
+      throw Exception('$action failed with HTTP ${response.statusCode}');
     }
     debugPrint('$action-ed ${queryParameters ?? ''}');
   }
 
   Future<String> get(String controller, String action) async {
     final response = await http.get(_uri(controller, action));
+    if (response.statusCode != 200) {
+      throw Exception('$action failed with HTTP ${response.statusCode}');
+    }
     return response.body;
   }
 

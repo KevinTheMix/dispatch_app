@@ -72,6 +72,9 @@ class _DispatchHomePageState extends State<DispatchHomePage> {
         sent = _volume;
         await _httpService.post('Volume', 'Jump', queryParameters: {'volume': sent.toString()});
       }
+    } on Exception catch (e) {
+      // Unreachable backend or non-200 reply; the next button press retries.
+      _showError("Couldn't set the PC volume", e);
     } finally {
       _isSendingVolume = false;
     }
@@ -106,17 +109,45 @@ class _DispatchHomePageState extends State<DispatchHomePage> {
     );
   }
 
-  void _dispatch(String action) => _httpService.post('Dispatch', action);
+  Future<bool> _dispatch(String action) async {
+    try {
+      await _httpService.post('Dispatch', action);
+      return true;
+    } on Exception catch (e) {
+      final what = switch (action) {
+        'Next' => 'play the next file',
+        'ReRun' => 'replay the file',
+        'Move' => 'move the file',
+        'Delete' => 'delete the file',
+        _ => 'reach the PC',
+      };
+      _showError("Couldn't $what", e);
+      return false;
+    }
+  }
 
-  void _next() {
-    _dispatch('Next');
-    setState(() => _isPlaying = true);
+  void _showError(String message, Exception e) {
+    debugPrint('$message: $e');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _next() async {
+    if (await _dispatch('Next') && mounted) {
+      setState(() => _isPlaying = true);
+    }
   }
 
   Future<void> _showFileInfo() async {
-    final info = await _httpService.get('Dispatch', 'GetFileInfo');
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(info)));
+    try {
+      final info = await _httpService.get('Dispatch', 'GetFileInfo');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(info)));
+    } on Exception catch (e) {
+      _showError("Couldn't get the file info", e);
+    }
   }
 
   // Source: https://www.kindacode.com/article/how-to-make-a-confirm-dialog-in-flutter/
